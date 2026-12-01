@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Математическая битва — 10 класс</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #1a1a3e, #0f3460, #533483);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 32px;
+    max-width: 640px; width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  h1 { font-size: 28px; text-align: center; margin-bottom: 8px; }
+  .subtitle { text-align: center; opacity: 0.8; margin-bottom: 24px; }
+  .stats {
+    display: flex; justify-content: space-between; gap: 10px; margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .stat {
+    background: rgba(0,0,0,0.25); border-radius: 12px;
+    padding: 8px 14px; text-align: center; min-width: 80px;
+  }
+  .stat .value { font-size: 20px; font-weight: bold; }
+  .stat .label { font-size: 12px; opacity: 0.7; }
+  .hearts { color: #ff5470; letter-spacing: 2px; }
+  .timer-bar {
+    height: 8px; background: rgba(0,0,0,0.3); border-radius: 4px; overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .timer-fill { height: 100%; background: #4ecca3; width: 100%; transition: width 0.3s linear; }
+  .question {
+    font-size: 22px; text-align: center; margin-bottom: 24px; min-height: 60px;
+    line-height: 1.4;
+  }
+  .question sup { font-size: 14px; }
+  .answers { display: grid; gap: 12px; }
+  .answer-btn {
+    background: rgba(255,255,255,0.12);
+    border: 2px solid rgba(255,255,255,0.2);
+    color: #fff; font-size: 17px; padding: 14px;
+    border-radius: 12px; cursor: pointer; transition: all 0.2s;
+    text-align: left;
+  }
+  .answer-btn:hover:not(:disabled) { background: rgba(255,255,255,0.25); transform: translateY(-2px); }
+  .answer-btn.correct { background: #2e9e6b; border-color: #2e9e6b; }
+  .answer-btn.wrong { background: #c0392b; border-color: #c0392b; }
+  .answer-btn:disabled { cursor: default; opacity: 0.85; }
+  .btn {
+    display: block; margin: 24px auto 0;
+    background: #4ecca3; color: #16324f; border: none;
+    font-size: 17px; font-weight: bold; padding: 14px 40px;
+    border-radius: 12px; cursor: pointer; transition: transform 0.2s;
+  }
+  .btn:hover { transform: scale(1.05); }
+  .feedback { text-align: center; margin-top: 16px; font-size: 16px; min-height: 24px; }
+  .feedback.good { color: #4ecca3; }
+  .feedback.bad { color: #ff6b6b; }
+  .result-score { font-size: 48px; font-weight: bold; text-align: center; margin: 16px 0; }
+  .result-rank { text-align: center; font-size: 20px; margin-bottom: 8px; }
+  .hidden { display: none; }
+  .streak-bonus { color: #ffd93d; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <!-- Экран приветствия -->
+  <div id="startScreen">
+    <h1>🔢 Математическая битва</h1>
+    <p class="subtitle">10 класс: логарифмы, тригонометрия, производные и прогрессии.<br>
+    12 вопросов · 20 секунд на ответ · 3 жизни</p>
+    <button class="btn" onclick="startGame()">Начать игру</button>
+  </div>
+
+  <!-- Игровой экран -->
+  <div id="gameScreen" class="hidden">
+    <div class="stats">
+      <div class="stat"><div class="value" id="score">0</div><div class="label">Очки</div></div>
+      <div class="stat"><div class="value" id="qNum">1/12</div><div class="label">Вопрос</div></div>
+      <div class="stat"><div class="value streak-bonus" id="streak">0</div><div class="label">Серия</div></div>
+      <div class="stat"><div class="value hearts" id="lives">❤❤❤</div><div class="label">Жизни</div></div>
+    </div>
+    <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+    <div class="question" id="question"></div>
+    <div class="answers" id="answers"></div>
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <!-- Экран результата -->
+  <div id="endScreen" class="hidden">
+    <h1 id="endTitle"></h1>
+    <div class="result-score" id="finalScore"></div>
+    <div class="result-rank" id="rank"></div>
+    <p class="subtitle" id="endMsg"></p>
+    <button class="btn" onclick="startGame()">Играть ещё раз</button>
+  </div>
+</div>
+
+<script>
+const questions = [
+  { q: "Вычислите: log₂ 32", a: ["5", "4", "6", "16"], c: 0 },
+  { q: "Вычислите: log₃ 27 + log₃ 9", a: ["5", "4", "6", "3"], c: 0 },
+  { q: "Чему равно sin²x + cos²x?", a: ["1", "0", "2", "sin 2x"], c: 0 },
+  { q: "Вычислите: cos 60°", a: ["0,5", "√2/2", "√3/2", "1"], c: 0 },
+  { q: "Найдите производную функции y = x³", a: ["3x²", "x²", "3x", "x⁴/4"], c: 0 },
+  { q: "Найдите производную функции y = sin x", a: ["cos x", "−cos x", "−sin x", "sin x"], c: 0 },
+  { q: "Разложите sin 2x по формуле двойного угла", a: ["2 sin x · cos x", "sin²x + cos²x", "2 sin x", "sin x · cos x"], c: 0 },
+  { q: "Сколько членов в арифметической прогрессии от 1 до 100 включительно с шагом 1?", a: ["100", "99", "101", "98"], c: 0 },
+  { q: "Решите уравнение: 2ˣ = 64", a: ["x = 6", "x = 5", "x = 32", "x = 8"], c: 0 },
+  { q: "Вычислите: tg 45°", a: ["1", "0", "√3", "не определён"], c: 0 },
+  { q: "Чему равен arcsin(√2/2)?", a: ["π/4", "π/2", "π/6", "π/3"], c: 0 },
+  { q: "Найдите сумму бесконечно убывающей геометрической прогрессии со знаменателем 1/2 и первым членом 4", a: ["8", "6", "4", "12"], c: 0 }
+];
+
+const TIME = 20;
+let order, current, score, streak, lives, timeLeft, timerId, locked;
+
+const $ = id => document.getElementById(id);
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startGame() {
+  order = shuffle([...questions.keys()]);
+  current = 0; score = 0; streak = 0; lives = 3;
+  $("startScreen").classList.add("hidden");
+  $("endScreen").classList.add("hidden");
+  $("gameScreen").classList.remove("hidden");
+  showQuestion();
+}
+
+function showQuestion() {
+  locked = false;
+  const q = questions[order[current]];
+  $("score").textContent = score;
+  $("qNum").textContent = (current + 1) + "/" + questions.length;
+  $("streak").textContent = streak;
+  $("lives").textContent = "❤".repeat(lives) || "—";
+  $("feedback").textContent = "";
+  $("feedback").className = "feedback";
+  $("question").textContent = q.q;
+
+  // перемешиваем варианты ответа
+  const idx = shuffle([0, 1, 2, 3]);
+  const box = $("answers");
+  box.innerHTML = "";
+  idx.forEach(origIdx => {
+    const btn = document.createElement("button");
+    btn.className = "answer-btn";
+    btn.textContent = q.a[origIdx];
+    btn.onclick = () => answer(btn, origIdx);
+    box.appendChild(btn);
+  });
+
+  timeLeft = TIME;
+  updateTimer();
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    timeLeft--;
+    updateTimer();
+    if (timeLeft <= 0) timeout();
+  }, 1000);
+}
+
+function updateTimer() {
+  $("timerFill").style.width = Math.max(0, timeLeft / TIME * 100) + "%";
+  $("timerFill").style.background = timeLeft <= 5 ? "#ff6b6b" : "#4ecca3";
+}
+
+function answer(btn, idx) {
+  if (locked) return;
+  locked = true;
+  clearInterval(timerId);
+  const q = questions[order[current]];
+  const buttons = document.querySelectorAll(".answer-btn");
+  buttons.forEach((b, i) => { b.disabled = true; if (b.textContent === q.a[q.c]) b.classList.add("correct"); });
+
+  if (idx === q.c) {
+    const base = 100 + timeLeft * 5;           // очки за быстроту ответа
+    const bonus = streak * 25;                 // бонус за серию
+    score += base + bonus;
+    streak++;
+    $("feedback").textContent = "Верно! +" + base + (bonus ? " (серия +" + bonus + ")" : "");
+    $("feedback").classList.add("good");
+  } else {
+    btn.classList.add("wrong");
+    streak = 0;
+    lives--;
+    $("feedback").textContent = "Неверно. Правильный ответ: " + q.a[q.c];
+    $("feedback").classList.add("bad");
+  }
+  $("score").textContent = score;
+  $("streak").textContent = streak;
+  $("lives").textContent = "❤".repeat(Math.max(0, lives)) || "—";
+
+  setTimeout(() => {
+    if (lives <= 0) { endGame(); return; }
+    current++;
+    if (current >= questions.length) endGame();
+    else showQuestion();
+  }, 1600);
+}
+
+function timeout() {
+  if (locked) return;
+  locked = true;
+  const q = questions[order[current]];
+  streak = 0; lives--;
+  document.querySelectorAll(".answer-btn").forEach(b => {
+    b.disabled = true;
+    if (b.textContent === q.a[q.c]) b.classList.add("correct");
+  });
+  $("feedback").textContent = "Время вышло! Правильный ответ: " + q.a[q.c];
+  $("feedback").classList.add("bad");
+  $("lives").textContent = "❤".repeat(Math.max(0, lives)) || "—";
+  setTimeout(() => {
+    if (lives <= 0) { endGame(); return; }
+    current++;
+    if (current >= questions.length) endGame();
+    else showQuestion();
+  }, 1600);
+}
+
+function endGame() {
+  clearInterval(timerId);
+  $("gameScreen").classList.add("hidden");
+  $("endScreen").classList.remove("hidden");
+  $("finalScore").textContent = score;
+
+  const max = questions.length;
+  if (score >= 1800)      { $("endTitle").textContent = "🏆 Профессор!"; $("rank").textContent = "Вы гений математики"; }
+  else if (score >= 1200) { $("endTitle").textContent = "🥇 Отличник"; $("rank").textContent = "Очень сильный результат"; }
+  else if (score >= 700)  { $("endTitle").textContent = "🥈 Хорошо"; $("rank").textContent = "Ещё немного практики — и будет отлично"; }
+  else                    { $("endTitle").textContent = "🥉 Есть куда расти"; $("rank").textContent = "Повторите темы и попробуйте снова"; }
+  $("endMsg").textContent = "Правильных ответов подряд давало бонус к очкам — играйте сериями!";
+}
+</script>
+</body>
+</html>
